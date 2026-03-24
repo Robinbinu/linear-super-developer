@@ -11,34 +11,35 @@ test('valid comment returns no errors', () => {
   expect(validateComment(valid)).toEqual([]);
 });
 
-test('missing summary returns error', () => {
+test('missing summary returns error with field name', () => {
   const errors = validateComment({ ...valid, summary: '' });
-  expect(errors).toContain('summary: required, min 50 chars (got 0)');
+  expect(errors).toContainEqual(expect.objectContaining({ field: 'summary' }));
 });
 
-test('summary too short returns error', () => {
+test('summary too short returns error with field name', () => {
   const errors = validateComment({ ...valid, summary: 'too short' });
-  expect(errors.some(e => e.startsWith('summary:'))).toBe(true);
+  expect(errors.some(e => e.field === 'summary')).toBe(true);
 });
 
-test('empty files_changed returns error', () => {
+test('empty files_changed returns error with field name', () => {
   const errors = validateComment({ ...valid, files_changed: [] });
-  expect(errors).toContain('files_changed: at least 1 entry required');
+  expect(errors).toContainEqual(expect.objectContaining({ field: 'files_changed' }));
 });
 
-test('empty commits returns error', () => {
+test('empty commits returns error with field name', () => {
   const errors = validateComment({ ...valid, commits: [] });
-  expect(errors).toContain('commits: at least 1 entry required');
+  expect(errors).toContainEqual(expect.objectContaining({ field: 'commits' }));
 });
 
-test('verification too short returns error', () => {
+test('verification too short returns error with field name', () => {
   const errors = validateComment({ ...valid, verification: 'ok' });
-  expect(errors.some(e => e.startsWith('verification:'))).toBe(true);
+  expect(errors.some(e => e.field === 'verification')).toBe(true);
 });
 
 test('multiple failures returns all errors', () => {
   const errors = validateComment({ summary: '', files_changed: [], commits: [], verification: '' });
   expect(errors.length).toBe(4);
+  expect(errors.map(e => e.field)).toEqual(['summary', 'files_changed', 'commits', 'verification']);
 });
 
 test('formatComment produces correct markdown sections', () => {
@@ -59,10 +60,10 @@ test('formatComment includes Notes section when notes provided', () => {
 
 test('whitespace-only files_changed entry fails validation', () => {
   const errors = validateComment({ ...valid, files_changed: ['   '] });
-  expect(errors).toContain('files_changed: at least 1 entry required');
+  expect(errors.some(e => e.field === 'files_changed')).toBe(true);
 });
 
 test('whitespace-only commits entry fails validation', () => {
   const errors = validateComment({ ...valid, commits: ['   '] });
-  expect(errors).toContain('commits: at least 1 entry required');
+  expect(errors.some(e => e.field === 'commits')).toBe(true);
 });

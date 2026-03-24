@@ -6,7 +6,11 @@ export async function lsdCompleteIssue(issueId: string, comment: CompletionComme
   // Validate comment fields first — fail fast before any API calls
   const errors = validateComment(comment);
   if (errors.length > 0) {
-    return { error: 'Comment validation failed.', code: 'VALIDATION_ERROR' as const, fields: errors };
+    return {
+      error: errors.map(e => `${e.field}: ${e.message}`).join('; '),
+      code: 'VALIDATION_ERROR' as const,
+      fields: errors.map(e => e.field),
+    };
   }
 
   const apiKey = requireApiKey();

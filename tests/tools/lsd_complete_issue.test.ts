@@ -45,10 +45,13 @@ beforeEach(() => {
   mockTransitionIssue.mockResolvedValue(undefined);
 });
 
-test('returns VALIDATION_ERROR when comment fields are invalid', async () => {
+test('returns VALIDATION_ERROR with field names when comment fields are invalid', async () => {
   const result = await lsdCompleteIssue('AIC-17', { summary: 'too short', files_changed: [], commits: [], verification: '' });
   expect(result.code).toBe('VALIDATION_ERROR');
-  expect(result.fields?.length).toBeGreaterThan(0);
+  expect(result.fields).toContain('summary');
+  expect(result.fields).toContain('files_changed');
+  expect(result.fields).toContain('commits');
+  expect(result.fields).toContain('verification');
 });
 
 test('returns STATE_CONFLICT when issue is not In Progress', async () => {
@@ -82,5 +85,26 @@ test('skips comment post on retry when pendingCommentId already set', async () =
   const result = await lsdCompleteIssue('AIC-17', validComment);
   expect(mockPostComment).not.toHaveBeenCalled();
   expect(result.comment_id).toBe('cmt-existing');
+  expect(result.new_state).toBe('In Review');
+});
+
+test('crash-and-retry: if postComment throws, retry re-posts since pendingCommentId stays null', async () => {
+  // First attempt: postComment throws (simulates crash mid-flight)
+  mockPostComment.mockRejectedValueOnce(new Error('network error'));
+  await expect(lsdCompleteIssue('AIC-17', validComment)).rejects.toThrow('network error');
+  // pendingCommentId was written as null (pre-flight marker) before postComment threw
+  expect(setPendingCommentId).toHaveBeenCalledWith(null);
+  // No real ID was written since postComment threw
+  expect(setPendingCommentId).not.toHaveBeenCalledWith('cmt-123');
+
+  // Second attempt: session still has pendingCommentId: null → postComment is called again
+  jest.clearAllMocks();
+  readSession.mockReturnValue(inProgressSession); // pendingCommentId: null
+  mockGetIssue.mockResolvedValue({ id: 'AIC-17', identifier: 'AIC-17', title: 'test', state: 'In Progress' });
+  mockPostComment.mockResolvedValue('cmt-456');
+  mockTransitionIssue.mockResolvedValue(undefined);
+  const result = await lsdCompleteIssue('AIC-17', validComment);
+  expect(mockPostComment).toHaveBeenCalledTimes(1);
+  expect(result.comment_id).toBe('cmt-456');
   expect(result.new_state).toBe('In Review');
 });
