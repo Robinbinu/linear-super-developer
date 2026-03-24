@@ -4,10 +4,6 @@ jest.mock('../../src/state', () => ({
   readSession: jest.fn(),
   formatElapsed: jest.fn().mockReturnValue('5m'),
 }));
-jest.mock('../../src/linear', () => ({
-  requireApiKey: jest.fn().mockReturnValue('key'),
-  createLinearClient: jest.fn(),
-}));
 
 const { readSession } = require('../../src/state');
 
@@ -16,6 +12,7 @@ test('returns no-session response when session is null', async () => {
   const result = await lsdStatus();
   expect(result.context).toBeNull();
   expect(result.activeIssue).toBeNull();
+  expect(result.todoCount).toBeNull();
   expect(result.directive).toContain('lsd_start');
 });
 
@@ -28,6 +25,7 @@ test('returns active issue with elapsed when session has activeIssue', async () 
   const result = await lsdStatus();
   expect(result.activeIssue?.id).toBe('AIC-17');
   expect(result.activeIssue?.elapsed).toBe('5m');
+  expect((result as any).directive).toBeUndefined();
 });
 
 test('returns null activeIssue when session has no active issue', async () => {
@@ -39,4 +37,5 @@ test('returns null activeIssue when session has no active issue', async () => {
   const result = await lsdStatus();
   expect(result.activeIssue).toBeNull();
   expect(result.context?.team).toBe('AI CAM');
+  expect((result as any).directive).toBeUndefined();
 });
