@@ -77,6 +77,19 @@ test('auto-clears stale session and shows picker', async () => {
   expect(result.issues).toBeDefined();
 });
 
+test('treats getIssue throwing as stale and shows picker', async () => {
+  readSession.mockReturnValue({
+    team: { id: 't1', name: 'AI CAM' },
+    project: { id: 'p1', name: 'V0' },
+    activeIssue: { id: 'AIC-17', title: 'Skip refreshAuth', movedToInProgressAt: '2026-03-24T10:00:00Z', pendingCommentId: null },
+  });
+  mockGetIssue.mockRejectedValue(new Error('404 Not Found'));
+  const { writeSession } = require('../../src/state');
+  const result = await lsdStart({});
+  expect(writeSession).toHaveBeenCalledWith(expect.objectContaining({ activeIssue: null }));
+  expect(result.issues).toBeDefined();
+});
+
 test('detects orphaned In Progress issue and returns adoption directive', async () => {
   readSession.mockReturnValue({ team: { id: 't1', name: 'AI CAM' }, project: { id: 'p1', name: 'V0' }, activeIssue: null });
   mockGetInProgressIssuesForMe.mockResolvedValue([highIssue]);

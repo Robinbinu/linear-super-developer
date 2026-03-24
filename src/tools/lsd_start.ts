@@ -63,7 +63,9 @@ export async function lsdStart(args: { switch?: boolean; teamId?: string; projec
       };
     }
   } else {
-    teamName = teams.find(t => t.id === teamId)?.name ?? teamName;
+    const resolvedTeam = teams.find(t => t.id === teamId);
+    if (!resolvedTeam) return { error: `Team "${teamId}" not found.`, code: 'NOT_FOUND' as const };
+    teamName = resolvedTeam.name;
   }
 
   // Resolve project
@@ -83,7 +85,9 @@ export async function lsdStart(args: { switch?: boolean; teamId?: string; projec
       };
     }
   } else {
-    projectName = projects.find(p => p.id === projectId)?.name ?? projectName;
+    const resolvedProject = projects.find(p => p.id === projectId);
+    if (!resolvedProject) return { error: `Project "${projectId}" not found.`, code: 'NOT_FOUND' as const };
+    projectName = resolvedProject.name;
   }
 
   // Persist resolved context
