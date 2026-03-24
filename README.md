@@ -38,7 +38,7 @@ export LINEAR_API_KEY=lin_api_xxxxx
   "mcpServers": {
     "linear-super-developer": {
       "command": "node",
-      "args": ["/Users/yourname/linear-super-developer/dist/server.js"]
+      "args": ["/Users/robin/linear-super-developer/dist/server.js"]
     }
   }
 }

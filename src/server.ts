@@ -82,18 +82,19 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
   let result: unknown;
   try {
+    const a = (args ?? {}) as any;
     switch (name) {
       case 'lsd_start':
-        result = await lsdStart(args as any ?? {});
+        result = await lsdStart(a);
         break;
       case 'lsd_pick_issue':
-        result = await lsdPickIssue((args as any).issue_id);
+        result = await lsdPickIssue(a.issue_id);
         break;
       case 'lsd_complete_issue':
-        result = await lsdCompleteIssue((args as any).issue_id, (args as any).comment);
+        result = await lsdCompleteIssue(a.issue_id, a.comment);
         break;
       case 'lsd_abandon':
-        result = await lsdAbandon((args as any).issue_id, (args as any).reason);
+        result = await lsdAbandon(a.issue_id, a.reason);
         break;
       case 'lsd_status':
         result = await lsdStatus();
@@ -106,7 +107,13 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const errWithCode = err as { code?: string; retryAfterMs?: number };
     let code = errWithCode.code ?? 'UNKNOWN';
     if (!code || code === 'UNKNOWN') {
-      if (message.includes('LINEAR_API_KEY')) code = 'AUTH_FAILED';
+      if (
+        message.includes('LINEAR_API_KEY') ||
+        message.includes('401') ||
+        message.toLowerCase().includes('unauthorized')
+      ) {
+        code = 'AUTH_FAILED';
+      }
     }
     result = {
       error: message,
