@@ -1,4 +1,4 @@
-import { validateComment, type CompletionComment } from '../src/validator';
+import { validateComment, formatComment, type CompletionComment } from '../src/validator';
 
 const valid: CompletionComment = {
   summary: 'Fixed the refreshAuth loop by checking AuthState.Ready before making network calls in onResume.',
@@ -39,4 +39,30 @@ test('verification too short returns error', () => {
 test('multiple failures returns all errors', () => {
   const errors = validateComment({ summary: '', files_changed: [], commits: [], verification: '' });
   expect(errors.length).toBe(4);
+});
+
+test('formatComment produces correct markdown sections', () => {
+  const output = formatComment(valid);
+  expect(output).toContain('## What was done');
+  expect(output).toContain('## Files changed');
+  expect(output).toContain('## Commits');
+  expect(output).toContain('## Verification');
+  expect(output).not.toContain('## Notes');
+});
+
+test('formatComment includes Notes section when notes provided', () => {
+  const withNotes = { ...valid, notes: 'Edge case: works on API 29+' };
+  const output = formatComment(withNotes);
+  expect(output).toContain('## Notes');
+  expect(output).toContain('Edge case: works on API 29+');
+});
+
+test('whitespace-only files_changed entry fails validation', () => {
+  const errors = validateComment({ ...valid, files_changed: ['   '] });
+  expect(errors).toContain('files_changed: at least 1 entry required');
+});
+
+test('whitespace-only commits entry fails validation', () => {
+  const errors = validateComment({ ...valid, commits: ['   '] });
+  expect(errors).toContain('commits: at least 1 entry required');
 });

@@ -12,10 +12,10 @@ export function validateComment(c: CompletionComment): string[] {
   if (!c.summary || c.summary.trim().length < 50) {
     errors.push(`summary: required, min 50 chars (got ${c.summary?.trim().length ?? 0})`);
   }
-  if (!c.files_changed || c.files_changed.length === 0) {
+  if (!c.files_changed || c.files_changed.filter(f => f.trim()).length === 0) {
     errors.push('files_changed: at least 1 entry required');
   }
-  if (!c.commits || c.commits.length === 0) {
+  if (!c.commits || c.commits.filter(cm => cm.trim()).length === 0) {
     errors.push('commits: at least 1 entry required');
   }
   if (!c.verification || c.verification.trim().length < 30) {
