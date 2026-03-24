@@ -60,7 +60,14 @@ test('returns STATE_CONFLICT when issue is not In Progress', async () => {
 test('posts comment, transitions issue, clears session on success', async () => {
   const result = await lsdCompleteIssue('AIC-17', validComment);
   expect(mockPostComment).toHaveBeenCalledTimes(1);
-  expect(setPendingCommentId).toHaveBeenCalledWith('cmt-123');
+  // Verify atomicity: null in-flight marker written before postComment, then real ID after
+  expect(setPendingCommentId).toHaveBeenCalledTimes(2);
+  expect(setPendingCommentId).toHaveBeenNthCalledWith(1, null);
+  expect(setPendingCommentId).toHaveBeenNthCalledWith(2, 'cmt-123');
+  // Verify null write happened before postComment
+  const nullCallOrder = setPendingCommentId.mock.invocationCallOrder[0];
+  const postCommentCallOrder = mockPostComment.mock.invocationCallOrder[0];
+  expect(nullCallOrder).toBeLessThan(postCommentCallOrder);
   expect(mockTransitionIssue).toHaveBeenCalledWith('AIC-17', 'In Review');
   expect(clearActiveIssue).toHaveBeenCalled();
   expect(result.new_state).toBe('In Review');

@@ -27,9 +27,10 @@ export async function lsdCompleteIssue(issueId: string, comment: CompletionComme
   // Idempotency: skip comment post if already done on a previous attempt
   let commentId = activeIssue?.pendingCommentId ?? null;
   if (!commentId) {
+    setPendingCommentId(null);  // Step 1: in-flight marker
     const body = formatComment(comment);
     commentId = await linear.postComment(issueId, body);
-    setPendingCommentId(commentId);
+    setPendingCommentId(commentId);  // Step 2: write actual ID
   }
 
   // Transition to In Review

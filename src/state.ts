@@ -48,7 +48,7 @@ export function clearActiveIssue(): void {
   writeSession({ ...session, activeIssue: null });
 }
 
-export function setPendingCommentId(commentId: string): void {
+export function setPendingCommentId(commentId: string | null): void {
   const session = readSession();
   if (!session?.activeIssue) return;
   writeSession({
