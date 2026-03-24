@@ -1,6 +1,7 @@
 {
   "name": "linear-super-developer",
   "version": "1.0.0",
+  "private": true,
   "description": "MCP server plugin for structured Linear ticket-driven development",
   "main": "dist/server.js",
   "scripts": {
