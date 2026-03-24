@@ -4,7 +4,7 @@ import { readSession, clearActiveIssue } from '../state';
 export async function lsdAbandon(issueId: string, reason: string) {
   if (!reason || reason.trim().length < 20) {
     return {
-      error: `Reason is too short (${reason?.trim().length ?? 0} chars). Min 20 chars required.`,
+      error: `Reason is too short (${reason.trim().length} chars). Min 20 chars required.`,
       code: 'VALIDATION_ERROR' as const,
     };
   }
@@ -13,24 +13,28 @@ export async function lsdAbandon(issueId: string, reason: string) {
   const linear = createLinearClient(apiKey);
   const session = readSession();
 
-  // Verify ownership: issue must match session active issue
   const sessionIssueId = session?.activeIssue?.id;
+  let issueFromOrphanCheck: { id: string; state: string; identifier: string } | null = null;
+
   if (sessionIssueId !== issueId) {
-    // Also check Linear for orphaned In Progress issues for this user
+    // Note: orphan check requires a project ID from session. If session is absent or has no
+    // project, the orphan path cannot run — SESSION_CONFLICT is returned. Users in this state
+    // should call lsd_start() to establish a session before abandoning.
     const inProgress = session?.project
       ? await linear.getInProgressIssuesForMe(session.project.id)
       : [];
-    const isOrphan = inProgress.some((i: { id: string }) => i.id === issueId);
-    if (!isOrphan) {
+    const orphan = inProgress.find((i: { id: string }) => i.id === issueId);
+    if (!orphan) {
       return {
         error: `${issueId} is not your active session issue${sessionIssueId ? ` (active: ${sessionIssueId})` : ''}. Cannot abandon.`,
         code: 'SESSION_CONFLICT' as const,
       };
     }
+    issueFromOrphanCheck = orphan;
   }
 
-  // Verify Linear state
-  const issue = await linear.getIssue(issueId);
+  // Verify Linear state — reuse orphan data to avoid a redundant API call
+  const issue = issueFromOrphanCheck ?? await linear.getIssue(issueId);
   if (issue.state !== 'In Progress') {
     return {
       error: `${issue.identifier} is in "${issue.state}" state — only In Progress issues can be abandoned.`,
@@ -41,7 +45,11 @@ export async function lsdAbandon(issueId: string, reason: string) {
   // Post reason comment and move back to Todo
   await linear.postComment(issueId, `## Abandoned\n\n${reason}`);
   await linear.transitionIssue(issueId, 'Todo');
-  clearActiveIssue();
+
+  // Only clear session if the abandoned issue is the session's active issue
+  if (sessionIssueId === issueId) {
+    clearActiveIssue();
+  }
 
   return {
     issue_id: issueId,
