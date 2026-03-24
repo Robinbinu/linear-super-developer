@@ -43,6 +43,19 @@ test('returns NOT_FOUND when issue does not exist', async () => {
   expect(result.code).toBe('NOT_FOUND');
 });
 
+test('returns SESSION_CONFLICT when no session exists', async () => {
+  readSession.mockReturnValue(null);
+  const result = await lsdPickIssue('AIC-17');
+  expect(result.code).toBe('SESSION_CONFLICT');
+  expect(mockGetIssue).not.toHaveBeenCalled(); // must not call Linear
+});
+
+test('SESSION_CONFLICT does not call getIssue', async () => {
+  readSession.mockReturnValue({ ...session, activeIssue: { id: 'AIC-22', title: 'Other', movedToInProgressAt: '', pendingCommentId: null } });
+  await lsdPickIssue('AIC-17');
+  expect(mockGetIssue).not.toHaveBeenCalled();
+});
+
 test('transitions issue and writes session on success', async () => {
   const result = await lsdPickIssue('AIC-17');
   expect(mockTransitionIssue).toHaveBeenCalledWith('AIC-17', 'In Progress');
