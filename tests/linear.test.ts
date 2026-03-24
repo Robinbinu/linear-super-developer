@@ -13,9 +13,12 @@ jest.mock('@linear/sdk', () => ({
       }),
     }),
     issues: jest.fn().mockResolvedValue({
-      nodes: [
-        { id: 'AIC-17', identifier: 'AIC-17', title: 'Skip refreshAuth', description: 'desc', priority: 2, labels: { nodes: [{ name: 'Improvement' }] }, state: { name: 'Todo' } },
-      ],
+      nodes: [{
+        id: 'AIC-17', identifier: 'AIC-17', title: 'Skip refreshAuth', description: 'desc', priority: 2,
+        state: Promise.resolve({ name: 'Todo' }),
+        project: Promise.resolve({ name: 'V0 — Bug Fixes' }),
+        labels: jest.fn().mockResolvedValue({ nodes: [{ name: 'Improvement' }] }),
+      }],
     }),
     issue: jest.fn().mockResolvedValue({
       id: 'AIC-17',
@@ -23,8 +26,11 @@ jest.mock('@linear/sdk', () => ({
       title: 'Skip refreshAuth',
       description: 'desc',
       priority: 2,
-      state: { name: 'Todo' },
-      labels: { nodes: [{ name: 'Improvement' }] },
+      state: Promise.resolve({ id: 's1', name: 'Todo' }),
+      project: Promise.resolve({ id: 'p1', name: 'V0 — Bug Fixes' }),
+      labels: jest.fn().mockResolvedValue({
+        nodes: [{ name: 'Improvement' }],
+      }),
       team: Promise.resolve({
         states: jest.fn().mockResolvedValue({
           nodes: [{ id: 's1', name: 'In Progress' }, { id: 's2', name: 'Todo' }, { id: 's3', name: 'In Review' }],
@@ -63,23 +69,15 @@ test('postComment returns comment id', async () => {
   expect(id).toBe('cmt-1');
 });
 
-test('withLinearErrors maps 429 to RATE_LIMITED with retryAfterMs', async () => {
+test('withLinearErrors maps 429 to RATE_LIMITED', async () => {
   const { withLinearErrors } = require('../src/linear');
-  try {
-    await withLinearErrors(() => Promise.reject(new Error('HTTP 429 Too Many Requests')));
-    fail('should have thrown');
-  } catch (err: any) {
-    expect(err.code).toBe('RATE_LIMITED');
-    expect(err.retryAfterMs).toBe(5000);
-  }
+  const err = await withLinearErrors(() => Promise.reject(new Error('HTTP 429 Too Many Requests'))).catch((e: any) => e);
+  expect(err.code).toBe('RATE_LIMITED');
+  expect(err.retryAfterMs).toBe(5000);
 });
 
 test('withLinearErrors maps ECONNREFUSED to NETWORK_ERROR', async () => {
   const { withLinearErrors } = require('../src/linear');
-  try {
-    await withLinearErrors(() => Promise.reject(new Error('connect ECONNREFUSED 127.0.0.1:443')));
-    fail('should have thrown');
-  } catch (err: any) {
-    expect(err.code).toBe('NETWORK_ERROR');
-  }
+  const err = await withLinearErrors(() => Promise.reject(new Error('connect ECONNREFUSED 127.0.0.1:443'))).catch((e: any) => e);
+  expect(err.code).toBe('NETWORK_ERROR');
 });

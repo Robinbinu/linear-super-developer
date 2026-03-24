@@ -31,16 +31,21 @@ export interface LinearClientWrapper {
 export function createLinearClient(apiKey: string): LinearClientWrapper {
   const client = new LinearClient({ apiKey });
 
-  function mapIssue(issue: any): IssueData {
+  async function mapIssue(issue: any): Promise<IssueData> {
+    const [state, project, labelConn] = await Promise.all([
+      issue.state,
+      issue.project,
+      issue.labels ? issue.labels() : Promise.resolve({ nodes: [] }),
+    ]);
     return {
       id: issue.id,
       identifier: issue.identifier,
       title: issue.title,
       description: issue.description ?? '',
       priority: PRIORITY_MAP[issue.priority] ?? 'none',
-      labels: (issue.labels?.nodes ?? []).map((l: any) => l.name as string),
-      state: issue.state?.name ?? '',
-      project: issue.project?.name ?? '',
+      labels: (labelConn?.nodes ?? []).map((l: any) => l.name as string),
+      state: (state as any)?.name ?? '',
+      project: (project as any)?.name ?? '',
     };
   }
 
@@ -59,9 +64,10 @@ export function createLinearClient(apiKey: string): LinearClientWrapper {
     async getTodoIssues(projectId: string) {
       const result = await client.issues({
         filter: { project: { id: { eq: projectId } }, state: { name: { eq: 'Todo' } } },
-        orderBy: 'priority' as any,
       });
-      return result.nodes.map(mapIssue);
+      const issues = await Promise.all(result.nodes.map(mapIssue));
+      const priorityOrder: Record<string, number> = { urgent: 0, high: 1, medium: 2, low: 3, none: 4 };
+      return issues.sort((a, b) => (priorityOrder[a.priority] ?? 4) - (priorityOrder[b.priority] ?? 4));
     },
 
     async getInProgressIssuesForMe(projectId: string) {
@@ -72,7 +78,7 @@ export function createLinearClient(apiKey: string): LinearClientWrapper {
           assignee: { isMe: { eq: true } },
         },
       });
-      return result.nodes.map(mapIssue);
+      return Promise.all(result.nodes.map(mapIssue));
     },
 
     async getIssue(issueId: string) {
@@ -118,10 +124,7 @@ export async function withLinearErrors<T>(fn: () => Promise<T>): Promise<T> {
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     if (msg.includes('429') || msg.toLowerCase().includes('ratelimit')) {
-      const e = new Error(msg) as Error & { code: string; retryAfterMs: number };
-      e.code = 'RATE_LIMITED';
-      e.retryAfterMs = 5000;
-      throw e;
+      throw Object.assign(new Error(msg), { code: 'RATE_LIMITED', retryAfterMs: 5000 });
     }
     if (
       msg.toLowerCase().includes('econnrefused') ||
@@ -129,9 +132,7 @@ export async function withLinearErrors<T>(fn: () => Promise<T>): Promise<T> {
       msg.toLowerCase().includes('timeout') ||
       msg.toLowerCase().includes('network')
     ) {
-      const e = new Error(msg) as Error & { code: string };
-      e.code = 'NETWORK_ERROR';
-      throw e;
+      throw Object.assign(new Error(msg), { code: 'NETWORK_ERROR' });
     }
     throw err;
   }
