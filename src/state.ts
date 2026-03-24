@@ -5,6 +5,10 @@ import * as path from 'path';
 export const SESSION_DIR = path.join(os.homedir(), '.config', 'linear-super-developer');
 export const SESSION_PATH = path.join(SESSION_DIR, 'session.json');
 
+function getSessionDir(): string {
+  return path.dirname(getSessionPath());
+}
+
 function getSessionPath(): string {
   return process.env.LSD_SESSION_PATH ?? SESSION_PATH;
 }
@@ -23,20 +27,19 @@ export interface Session {
 }
 
 export function readSession(): Session | null {
-  try {
-    const p = getSessionPath();
-    if (!fs.existsSync(p)) return null;
-    const raw = fs.readFileSync(p, 'utf-8');
-    return JSON.parse(raw) as Session;
-  } catch {
-    return null;
-  }
+  const p = getSessionPath();
+  if (!fs.existsSync(p)) return null;
+  const raw = fs.readFileSync(p, 'utf-8');
+  return JSON.parse(raw) as Session;
 }
 
 export function writeSession(session: Session): void {
+  const dir = getSessionDir();
   const p = getSessionPath();
-  fs.mkdirSync(path.dirname(p), { recursive: true });
-  fs.writeFileSync(p, JSON.stringify(session, null, 2), 'utf-8');
+  fs.mkdirSync(dir, { recursive: true });
+  const tmp = p + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(session, null, 2), 'utf-8');
+  fs.renameSync(tmp, p);
 }
 
 export function clearActiveIssue(): void {
