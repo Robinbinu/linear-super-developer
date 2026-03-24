@@ -45,3 +45,13 @@ test('label matching is case-insensitive', () => {
   const directive = selectDirective(issue({ labels: ['bug'] }));
   expect(directive).toContain('superpowers:systematic-debugging');
 });
+
+test('improvement with description exactly 300 chars routes to test-driven-development', () => {
+  const directive = selectDirective(issue({ labels: ['Improvement'], description: 'a'.repeat(300) }));
+  expect(directive).toContain('superpowers:test-driven-development');
+});
+
+test('label case-insensitive matching works with uppercase BUG', () => {
+  const directive = selectDirective(issue({ labels: ['BUG'] }));
+  expect(directive).toContain('superpowers:systematic-debugging');
+});

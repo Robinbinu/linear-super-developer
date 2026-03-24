@@ -2,7 +2,7 @@ import type { IssueData } from './linear';
 
 export function selectDirective(issue: IssueData): string {
   const labels = issue.labels.map(l => l.toLowerCase());
-  const descLen = (issue.description ?? '').length;
+  const descLen = issue.description.length;
 
   // Row 1: Urgent — always overrides label routing
   if (issue.priority === 'urgent') {
